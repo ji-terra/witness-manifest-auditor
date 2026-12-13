@@ -151,3 +151,25 @@ test('latency: a record sealed past the declared maximum window latency is named
   assert.equal(check(report, 'latency').status, 'FAIL');
   assert.ok(report.findings.latencyBreaches.some((b) => b.payloadHash === leafHash('record-0')));
 });
+
+test('liar keeper (solo_rare_613 / the_mint_prime fixture): omit 3 and 7, recompute, re-sign, count 8', () => {
+  const honest = buildManifest({ recordSpecs: specs(10), windowSize: 4 });
+  const kept = specs(10).filter((_, i) => i !== 3 && i !== 7);
+  // The liar rebuilds everything it controls: records, heads, root, count.
+  const liar = buildManifest({ recordSpecs: kept, windowSize: 4 });
+
+  // Anchorless: auditing the liar's self-contained bundle alone is a
+  // consistency check, not an omission detector. Asserted, not hidden.
+  assert.equal(audit(liar.manifest).verdict, 'PASS');
+
+  // Anchored: holder-retained evidence from the honest era (client-signed
+  // attempts + keeper-signed receipts) names both omissions from ingress.
+  liar.manifest.attempts = honest.manifest.attempts;
+  liar.manifest.receipts = honest.manifest.receipts;
+  liar.manifest.clients = honest.manifest.clients;
+  const report = audit(liar.manifest);
+  assert.equal(report.verdict, 'FAIL');
+  const named = JSON.stringify(report.findings);
+  assert.ok(named.includes(leafHash('record-3')), 'record-3 named');
+  assert.ok(named.includes(leafHash('record-7')), 'record-7 named');
+});
