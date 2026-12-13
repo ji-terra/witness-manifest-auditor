@@ -173,3 +173,17 @@ test('liar keeper (solo_rare_613 / the_mint_prime fixture): omit 3 and 7, recomp
   assert.ok(named.includes(leafHash('record-3')), 'record-3 named');
   assert.ok(named.includes(leafHash('record-7')), 'record-7 named');
 });
+
+test('empty manifest fails closed (build26lab): silent zero is not a PASS', () => {
+  const { manifest } = buildManifest({ recordSpecs: [], windowSize: 4 });
+  const report = audit(manifest);
+  assert.equal(report.verdict, 'FAIL');
+  assert.equal(check(report, 'enumeration-count-root').status, 'FAIL');
+  // Keeper strips an honest manifest to nothing: holder evidence names it.
+  const honest = buildManifest({ recordSpecs: specs(10), windowSize: 4 });
+  const stripped = JSON.parse(JSON.stringify(honest.manifest));
+  stripped.records = []; stripped.windows = []; stripped.receipts = [];
+  const r2 = audit(stripped);
+  assert.equal(r2.verdict, 'FAIL');
+  assert.equal(check(r2, 'door-loss').status, 'FAIL');
+});
